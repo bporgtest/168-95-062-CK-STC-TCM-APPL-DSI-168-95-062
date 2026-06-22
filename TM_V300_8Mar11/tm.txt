@@ -1,0 +1,1466 @@
+Notes on TM code versions
+=========================
+
+These notes describe recent TM code version changes.
+
+
+Version 3.00  Mar 8, 2011
+-------------------------
+AccTableModule, 3.00 - 3/08/11 (16:05:13 Mar 08 2011)
+APP Cksum: D971h  OK
+
+** Changes to support ELCC Version **
+This version runs on the new 168-91-044 version of the Table Module
+and handles both ELCC system operation as well as non-ELCC modes.
+Non ELCC mode is the same as previous versions.
+
+1)  Added ELCC functions
+Print ELCC status values receieved from RSM.
+	TM7 1.0 ELM - ELCC Mode
+	TM7 1.1 ELS - ELCC System Estop
+	TM7 1.2 ESL - ELCC System Interlock
+
+2)  Show CAN_TX_ID on CAN_TX timeout
+
+3)  Move TM7 handling to can_decode_tm7().
+
+4)  Add printout for ESTOP#1 ESTOP#2 when activated
+
+5)  New CAN Status bits:
+	TM1 3.4 SIL - System Interlock
+	TM2 4.2 ELM - ELCC Mode
+	TM2 4.3 TS1 - Table Estop #1
+	TM2 4.4 TS2 - Table Estop #2
+
+6)  115200 Baud
+
+7)  AC Motions require (me2_st == 2) in mtr_do_state()
+Means that even if moten is active in AC1, it still requires
+RSM be true (hardware enable).
+
+
+8)  Declare Error 101 TM_TBL_ESTOP_ERR if AC_MOTEN
+Now when Remote Motion Enable is first activated, and 
+a Table E-Stop condition is present, then declare
+an error.   This is similar to the existing handling
+of the TM_SYS_ESTOP_ERR.
+
+9)  Change Default for Z-Saturation Current limit
+
+Location 112, now: 3800  was: 3200
+
+
+
+
+Version 2.00  Jan 28, 2009
+--------------------------
+AccTableModule, 2.00 - 1/28/09 (12:33:11 Jan 28 2009)
+APP Cksum: A69Bh  OK
+Load File:  TM_V200.HEX
+
+Release Version
+
+This is the same as V1.16, however renumbered to V2.0
+for release.
+
+
+
+Version 1.16  Jan 27, 2009
+--------------------------
+
+Not released
+
+1)  Added Home Event Counter
+Each home event prints counters which allow tracking
+how many times the home sensor event occurs and the
+delta count value from the DMC.
+
+
+2)  New Motor Parameters
+		           X     Y     Z     P     R 
+OverCurrent Fault  2500  2000  3000	 2500  2500
+Stall Limit		   3500	 1500  3200  3800  3800
+
+These values are based on testing of several couches.
+
+
+
+Version 1.15  Jan 2, 2009
+---------------------------
+AccTableModule, 1.15 - 1/02/09 (10:20:41 Jan 02 2009)
+APP Cksum: 0210h  OK
+
+1)  Added Loss of Position Error
+Now the DMC reports error #12 (0x0800) = Loss of Position Error,
+indicating that the NV position storage is corrupted and 
+the current position is unknown.
+New Errors:
+	12	X Motor Position Lost Error 	
+	28	Y Motor Position Lost Error 
+	44	Z Motor Position Lost Error 
+	60	P Motor Position Lost Error 
+	76	R Motor Position Lost Error 
+
+
+2)  AutoCal Error Masks
+
+AutoCal error masks were updated to keep NoPower error enabled.
+Also enable Disconnect Error on RPZ.
+
+Now only these errors are disabled for AutoCal:
+XY:  Disconnect (0x010)
+RPZ:  Current Limit (0x008)
+
+New defaults:
+
+/*  CFG_ACAL_ERRMSK    215   */ 0x0FEF, 0x0FEF, 0x0FF7, 0x0FF7, 0x0FF7,  
+
+EE_Vers was bumped to 6 to force this to auto-load on upgrade.
+
+
+Version 1.14  Dec 23, 2008
+-----------------------
+Debugged at Accuray in 1310 cell.
+
+1)  Enhanced Debug Messages 
+a) Now "New X cmd: 10 Pos: 199 (112)"
+will show position and rx_pk_cnt.
+
+b)  Set Positions show previous
+
+c)  AC Cmds
+  GetAutoCal
+  GetHomeCal
+  Read/Write TM EEPROM
+
+d) Home deltas show units (ecnt or mm)
+
+e) TM3/4 now show additional data 
+
+
+2)  GetHomeDelta
+Now GetHomeDelta requests gets data from DMC's in
+both ecnts and mm.   mm units are used by AutoCal.  Both
+values are displayed for debug.
+
+TM8 now sends both ecnts and mm.
+
+
+
+3)  Service Mode Cmds
+Now allow AC2 cmds 81, 80 when not in service mode
+to be compatible with older TDS systems.
+
+Note: The DMC Service mode flag will automatically be set by
+the TM when the Set Position cmd is issued by the TDS.
+
+
+4) Clr AutoCal Error
+Now after an AutoCal error is displayed, the value
+is cleared from auto_cal_err[].   Otherwise
+subsequent motor errors are blocked from display.
+
+
+5) Print pwr_stat changes.
+
+6) Abort AutoCal on Error
+All axes which did NOT have a fault, now are
+aborted during AutoCal if an error is detected
+(normally on other axis).
+
+Previously axes which didn't fault would sometimes
+get hungup.
+
+
+Version 1.13  Nov, 2008
+-----------------------
+
+1)  Stop on Cycle Test Fault
+
+***  Test Only ***
+Now during cycle testing, if a large home sensor
+update event occurs, then stop the test and
+print the value.
+
+
+2)  Blip on CAN RX
+
+*** Test Only ***
+Now TP15 will blip each CAN ISR.
+TP16 will blip each RX6 (MC11)
+
+
+3)  Print Timer Value
+
+*** Test Only ***
+Now several previous debug messages will now include
+the 1msec timestamp data.   For example:
+    MC11 timeout [12345]
+This includes CAN timeouts, AX Status updates
+and AutoCal status messages.
+
+
+4)  Added TM11 5.3 Service Mode
+
+The Service Mode status bit is now
+sent in TM11 5.3 to the DMC's.   The DMC's 
+will use this to enable/disallow some commands.
+
+
+5)  Request Home Delta Values
+
+Whenver the DMC's report a new Home Update event (MC11 5.0)
+the TM will now request the Home delta value via the
+TM12 cmd 41.
+
+The return data is printed and stored for sending to 
+the TDS via TM8.
+
+New TM8 messages are automatically broadcast when new data
+is ready.
+
+
+6)  AC2 cmd 80 & 81 limited to Service Mode
+
+Now AC2 cmd 80:Set Position, and cmd 81:write EEPROM
+are limited to Service mode.
+
+
+7)  New Max Home Update Delta
+
+A new motor parameter was added to the config memory and
+is downloaded to DMC's at startup.
+
+/*  CFG_MAX_HOME_DELTA  130 */      10,     10,     10,     10,     10,     /* Max Home Delta update (Ecnts) */
+
+This parameter set the allowable update size before DMC 
+declares errors.
+
+
+8)  HC2/AC2 CONFIG commands support devices
+
+Now you can use the AC2 config commands (80, 81) to read/write
+from devices as well as the TM config.    The TM will relay the
+commands to the selected device and route the response back to
+the TDS.
+
+9)  New AC2 cmd 8C - Read Home Cal data
+Upon receipt of this new cmd, the TM will issue config read
+commands to each of the devices and then return the data to
+the TDS.   Two cmds are required to get all data: XYZ and then PR.
+
+Significant new logic was added to support these cmds.
+ 
+9)  Restored Axis Sequencing during AutoCal
+Now during AutoCal moves the axes are sequenced instead of
+letting all 5 motors run together.
+The R & P run first, then the XYZ run together.
+It was found that occationally the supply voltage dropped out
+due to overcurrent conditions, and this cause the DMC's to 
+enter shutdown mode in the middle of operations (Comm Errors).
+
+
+10)  Use home_delta values instead of Diagnostic values
+Now during AutoCal the Diagnostic values have been replaced
+with the Home_Delta[] values.    Previously the only way to
+get the home deltas was to setup the diagnostic selector to
+report home deltas.  Now the new DMC commands automatically 
+retrieve this data, so the diagnostic values aren't needed.
+
+
+
+
+Version 1.12  June 20, 2008
+---------------------------
+AccTableModule, 1.12 - 6/20/08 (09:00:53 Jun 20 2008)
+APP Cksum: CA2Fh  OK
+File:  TM_V112.HEX
+
+1)  AutoCal Debug print
+Now AutoCal status printout shows "init" instead of 
+"Dest=xxxx" for first step.   The Dest value is not
+meaningful in this state and is confusing.  
+(see: shw_autocal_stat())
+
+2)  AutoCal Overrange
+Now during AutoCal a minimum overrange is checked, such 
+that the measured range must be greater than the H/L
+travel limits plus a overrange value. 
+
+/*  CFG_ACAL_ZOFF      220   */     40,      0,     25,      0,      0,    /* AutoCal Zero Offset (x0.1mm from Low Limit) */
+/*  CFG_ACAL_OVRRNG    225   */     80,     50,     50,      2,      2,    /* AutoCal Minimum Overrange Required */
+
+For X axis, these values are set such that the LLIM and HLIM positions are 
+just short of the travel limit switch levers.  It then requires about
+3mm additional travel to deflect the lever and click the switch, therefore
+we need about 4.0mm tolerance.
+
+For Y axis, we don't need quite as much distance to click the travel switch
+and there is no additional overtravel available, therefore we live with
+5.0mm total overtravel (2.5 each side).
+
+For Z axis, set zero 2.5mm above mech limits.   This just gives us 
+a little room at top for overtravel.
+
+
+3)  New EE Defaults
+
+CFG_HLMT[X] = 9150 was 9120
+CFG_SLWDWN_SIZ[X] = 30  was 20
+CFG_MIN_PWM_P[X] = 50 was 75
+CFG_MIN_PWM_M[X] = -50 was -75
+CFG_MIN_PWM_P[Y] = 50 was 75
+CFG_MIN_PWM_M[Y] = -50 was -75
+CFG_MIN_PWM_P[Z] = 65 was 100
+CFG_MIN_PWM_M[Z] = -40 was -50
+CFG_SLWDWN_SIZ[Z] = 30 was 50
+CFG_DECEL[Z] = 5 was 10
+
+Note: X,Y&Z parameters were "tuned" to perform better on normal couches.
+Min PWM values were too high, causing single stepping and index moves 
+to overshoot.   X&Y are greatly improved, Z is still sensitive to
+loading.
+
+CFG_SLWDWN_SIZ[R] = 20 was 2
+CFG_SLWDWN_SIZ[P] = 20 was 2
+CFG_ILMT_DAC[P] = 3800 was 3500
+CFG_ILMT_DAC[R] = 3800 was 3500
+
+R&P Slowdown zones were too tight, causing overshoot.
+R&P current limits were increased to support couches which required
+"extra" power.    This value may require additional tweaking on
+some couches.
+
+
+CFG_VERS = 5    (Force Default Load)
+
+
+Version 1.11  June 9, 2008
+--------------------------
+AccTableModule, 1.11 - 6/09/08 (10:36:15 Jun 09 2008)
+APP Cksum: 9FB5h  OK
+File:  TM_V111.HEX
+
+1)  Repaired CAL MENUs
+
+The operation of the CAL menus, by use of the status display
+menu was broken in the last version (V1.10) and has been
+repaired here.
+
+The issue was how the motion enable gating was handled
+for HC versus AC commands.   Now this is handled differently,
+such that HC cmds are still seen even when the HC enable
+is off, as is needed for the CAL menus to operate.
+
+Now HC and AC cmds are gated before motions begin, 
+according to which Enable is pressed.
+
+
+2)  Debug Display for ZPB and RPB
+Changes to the status display pushbuttons now are displayed
+on the debug screen as:
+   RPB:ON
+   RPB:OFF
+   ZPB:ON
+   ZPB:OFF
+
+
+3)  Change R & P Stall Limits
+
+R axis Saturation Current Limit..........(DAC) [  3500]:
+P axis Saturation Current Limit..........(DAC) [  3500]:
+
+These values were previously set to 4000, which was too high,
+and caused failure to detect overcurrent when reaching end of
+travel conditions, resulting in over-temperature fault.
+
+The CFG_VERS was also changed to 4 to force the above
+values to be set.
+
+
+4)  Cancel CAL menu if ENABLE
+Now if the CAL menu is displayed on the status display,
+and the Motion Enable is pressed, then the CAL menu is
+cancelled.
+
+
+
+Version 1.10  May 8, 2008
+-------------------------
+AccTableModule, 1.10 - 5/21/08 (12:42:47 May 21 2008)
+APP Cksum: BCDAh  OK
+
+
+1)  Gate Move Commands with Motion Enables
+
+Now move commands are only honored if the associated Motion Enable
+is also active, otherwise move cmds are ingored.  Now, if a
+HandControl move button is stuck ON and the Remote Motion Enable
+is activated, the HC move is not allowed.
+
+Now the Debug screen shows additional status of Motion Enable.  Instead simply
+On/OFF, it now shows:  OFF, HC ON, AC ON.
+
+CAN move commands are now gated with respective enables HC or AC.
+
+
+2)  AutoCenter P & R axes during AUTOCAL
+
+Now the P & R axes can be automatically centered, similar to the Y-axis during
+AutoCAL.  When configured, these axes will now drive to each mechanical limit 
+and then set the Zero position to be the center of mechanical travel.
+
+A new Config Menu value for each axis configures these options:
+#define  CFG_ACAL_CFG          210    /* AutoCal Config bits (next 5) */
+  #define   ACAL_CTR_Z    0x01             /* 1=Zero in Center of travel, 0=ZOFF from low limit */
+  #define   ACAL_STRT_Z   0x02             /* 1=Zero at Starting Position (no moves) */
+
+This value was added to the Motor Config menu:
+   "AutoCAL Config flags.............(bits)"
+
+Default:
+/*  CFG_ACAL_CFG       210   */      0,   0x01,      0,   0x01,   0x01,    /* AutoCal Config bits */
+
+
+3)  New EEPROM Version
+The EEPROM value was incremented to force an automatic
+EEPROM default load when this version is installed.
+
+/*  CFG_VERS           254   */      3,     /* CFG Default Version # */
+
+
+3)  No Axis Sequencing for AutoCAL
+The XYZ axes no longer wait for RP axes to complete AutoCAL before
+starting.   Now all axes run together.
+
+Note:  This sometimes causes motor voltage sags, so the voltage error was
+disabled during AutoCAL.
+
+
+
+
+
+Version 1.09  Dec 8, 2007
+-------------------------
+AccTableModule, 1.09 - 12/09/07 (16:34:26 Dec 09 2007)
+APP Cksum: A030h  OK
+
+
+Note: AutoCAL and GoTO motions from the TDS (AC) have
+been tested with the Prototype Handcontroller (LCD) 
+version 0.6, which was modified to support AutoCAL cmds.
+
+1)  Fix AC GoTo Command Handling
+
+A bug was fixed which caused the normal TDS (AC) GoTO commands 
+to not work properly.  Instead of running GoTo sequences,
+it caused incorrect JOG motions.  This was the result of
+changes to the goto_cmd[] format.
+
+2)  Fix Service Mode Lockout
+The Service Mode lockout for AutoCAL commands from the
+TDS (AC) didn't work correctly.  Now it must be
+in service mode before AutoCAL or AutoTest cmds are
+honored.
+
+3)  Reworked GoToState to handle Moten
+Now the GoToState logic handles the case
+where AUTOCAL is commanded but not Enabled.  
+Previously it ignored Moten and skipped through
+the Autocal steps even thought they were't actually
+running in the motor loops.
+
+
+
+
+Version 1.08  Jan 29, 2007
+--------------------------
+AccTableModule, 1.08 - 1/29/07 (14:13:04 Jan 29 2007)
+APP Cksum: C26Ch  OK
+
+1)  Detected Home Sensor Event
+
+Now the Table Module will track the home sensor status bits
+and determine when a home update event should occur, based
+on the motor direction and the sensor configuration.  Note that
+some axes are configured to use the home sensor for plus motions
+and some for minus directions.  
+
+Now the Home Sensor status message shows "** EV ** " if the
+home sensor event is detected.  
+
+A global value is set when this occurs, which is used
+by the AutoCal routines to detect the sensor.
+
+2)  AutoCAL Sequencing
+
+New TM Config Parameters:
+   "AutoCAL Axes Enable.....................(bits)",
+
+New Motor Config parameters (for each axis):
+   "AutoCAL Config flags.............(bits)",
+   "AutoCAL Error Mask...............(bits)",
+   "AutoCAL Zero Offs from Low Lmt.(x0.1mm)",
+
+2)  Added AutoCAL
+
+AutoCAL logic was added which will automatically drive all motions to their
+mechanical limits and then set the calibrated zero position accordingly.
+
+For X & Z axes, the zero is set a short distance above the low mechanical
+limit.  For Y axis the zero is the midpoint between the high and low 
+mechanical limits.  
+
+For P & R axes, no motions occur, but rather the current position is 
+set to zero.  The user must manually adjust these before starting the
+AutoCAL moves.
+
+Two options are available:
+	AutoCAL - execute full re-calibration
+    AutoTEST - determine correct zero, but do not update. 
+
+The AutoCAL commands can be initiated from three places:
+   1.  From SGI via AC2 cmd packet.
+   2.  From Service menu on Status Display
+   3.  From RS232 debug port 'K' command
+
+When commanded from the AC2 packet, the axes enable byte determines 
+which axes will run.   The others are not affected.
+
+When commanded from either the SD Service Menu or the 'K' debug command,
+the axes to run are selected from a config menu item "AutoCAL Axes Enable".
+
+These new errors are possible:
+    No Home Sensor - failed to detect home sensor during moves
+    Insufficient Travel Range - total range must be greater than software travel range
+
+There are three moves:
+    1.  Move to first travel limit
+    2.  Move to second travel limit, detect home sensor
+    3.  Move to new Zero position
+
+The order of motions is determined by the Home Sensor configurations for 
+each axis, such that the move #2 will always generate a home sensor update
+event.  
+
+No attempt to sequence the motions is performed.  Each axis will run its
+sequence without regard to the others, therefore it is important that no
+external collisions are possible, for example with the detectors.
+
+New TM Configuration Parameters to support AutoCAL:
+    "AutoCAL Axes Enable.............(bits)"
+           selects which axes will run in AutoCAL when commanded
+           from either SD Service menu or 'K' debug command.  0x1F = all is default.
+
+New Mtr Config Parameters:
+   "AutoCAL Error Mask...............(bits)" - error mask sent to DMC during
+           autocal move.  Normally the Mtr Disconnect and Overcurrent errors are
+           disabled, depending on the axes.
+    
+   "AutoCAL Zero Offs from Low Lmt.(x0.1mm)",
+           Sets the offset from the low mechanical limit to the new ZERO position.
+
+
+3)  New CAN protocol updates to Support AutoCAL
+   1.	Added AutoCAL & Lifecycle GoTo Commands (HC1/AC1 byte 1)
+   2.	Added GoTo Active Command status (TM2 byte 6)
+   3.	Added Set/Clear Service Mode command (AC2 cmd 89h)
+   4.	Added Service Mode status bit (AC2 bit 3.3)
+   5.	Added Set/Clear Home Sensor Test Mode command (AC2 cmd 8Ah)
+   6. 	Added Cmd 41 - Get Home Delta to TM12/MC12 (4.2.8.7)
+   7.	New CAN protocol Version: 2  (TM2 byte 6)
+   8.   New Alert codes 30-33 (TM2 byte 7)
+   9.   New Error codes 14, 15, 16, 30, 31, 32, 46, 47, 48 (TM1 byte 7)
+   10.	New Get AutoCAL values (AC2 cmd 8Bh)
+
+See AccCANV2.7.doc for details.
+
+
+
+
+Version 1.07  12/11/06
+----------------------
+AccTableModule, 1.07 - 12/11/06 (18:35:02 Dec 11 2006)
+APP Cksum: 1FEDh  OK
+
+
+1)  Min PWM Range fixed
+On the motor config menu, the range for 
+    Min Minus PWM.....................(PWM)
+has been changed from 0->255 to  -255->0.  This value
+must be a negative value for correct operation.
+
+
+2)  Fix RSM Timeout
+Fix a bug which didn't properly detect a comm timeout from the
+RSM.   Now if the RSM stops communicating, the TM will timeout 
+and set it's RSM status to 0 (and show timeout message).
+
+This affects mostly debug printouts and has no effect on normal
+operations.
+
+
+3)  Changed Default MEN Timeout
+The motion enable stuck timer has been changed from 5600 to 6000,
+which cooresponds to 5.0 minutes.
+
+
+4)  Show RSM status on 'A' debug screen
+Normally RSM status is displayed whenever it changes.  Now you can also
+request this value on the 'A' debug values screen.
+
+PWR_STAT:10h  Estat:40h  TvlLmtBy:0  IM:00  IP:00  RSM:06
+                                                   ------
+                                                      ^
+RSM status has these values:
+     bit 0:  [0x01] Moten Relay Status
+                    0=off, 1=on
+     bit 1:  [0x02] TM Comm Stat
+                    0=TM Comm not OK (no MOTEN)
+                    1=TM Comm OK
+     bit 2:  [0x04] E-STOP
+                    0=normal
+                    1=ESTOP active (no MOTEN)
+     bit 3:  [0x08] RME (echo of TM2 4.6)
+                    0=Remote Motion Enable disabled
+                    1=Remote Motion Enable Requested
+     bit 4:  [0x10] AC_MEN (echo of AC1 0.7)
+                    0=AC1 doesn't request MOTEN
+                    1=AC1 requests MOTEN
+     bit 5:  0 - reserved
+     bit 6:  0 - reserved
+     bit 7:  0 - reserved
+
+
+5)  Enable VDDMON
+The RSTSRC register now has the VDDMON enable bit set (0x02).  This
+ensures that we don't get wacho at power down and cause Flash to get
+scrambled.   See init() and also do_sw_rst().
+
+
+6)  New CAL Mode Sequence
+The CAL mode entry sequence has been changed to make it harder to accidentally
+enter the CAL mode by mistake.
+
+Now to enter CAL mode, press and hold both the ABS/REL button on the Status
+Display and also one of the jog, home or treat buttons on the Pendant together 
+for > 3 seconds.
+
+Previously the ABS/REL button was not required, just the jog buttons.  This
+sometimes led to confusion for operators who tended to hold jog buttons
+down when not moving.
+
+
+7) Timeouts for ADC
+Timeouts were added for ADC0 and ADC2 converters.   It was found that 
+under unknown conditions the ADC circuits have failed and then will
+get hung waiting for completetion.    Now the software will
+timeout and print "ADC0 Timeout" or "ADC2 Timeout" upon first
+error.   Note:  Only the first timeout will product the error message.  
+Subsequent errors will not print unless there is at least one 
+successful conversion.
+
+This logic does not repair the broken ADC circuit, but will prevent it
+from getting hung and will show the fault.
+
+Note:   In the case of ADC0, the two channels used are MON24M and 
+board temp.    Neither of these is required for system operations,
+consequently the system can now continue to operate.
+
+
+change: 11-Nov-06
+8)  FAST Jog skips Step
+Now when the FAST jog button is pressed (2nd level detent), the single step
+mode is skipped and it moves directly to FAST jog mode.   When already
+in step mode when the FAST mode is pressed, then it moves directly to
+FAST mode without waiting for the step delay. 
+
+
+9)  Each step click will inc goto position
+Now each press of the slow jog button (level 1), will increment the
+Goto position by one step size (typically 1mm).   The first step will
+be the current position, plus/minus one step.   There after each click 
+will increment the Goto position, even if the actual position hasn't 
+caught up yet.   This yields "snappier" step moves.
+
+
+10)  Enable Overcurrent for Z-axis
+The Z-axis default for error mask has been changed from 0xFF7 to 0xFFF
+to allow the overcurrent error to be displayed.  This works with the new
+DMC code which handles the case of slaved motors better.
+
+
+11)  COMM Error
+The TM will no longer generate a COMM error if an AMP stops communicating,
+provided the Enable is OFF.   Previoulsy after 10 sec it would
+generate a Comm Error.   If an Amp does not communicate on initial
+power up, then a COMM error is generated after 10 sec.
+
+If comm is lost while Enable is true, then a Comm error is gerated 
+immediately (1sec).
+
+
+12)  Automatic CONFIG update
+Now during init, if the config version is different than
+the default value, the entire CONFIG will be loaded with
+defaults (except SERNO).
+
+A new config value controls this:
+/* CFG_VERS             254   */      1,     /* CFG Default Version # */
+
+The idea is that when new code versions are loaded which
+have a different CFG_VERS value, then the CONFIG array
+will be automatically updated on the first wakeup after
+loading the new code.   Remember to manually restore any values
+which need to be set other than default.
+
+
+13)  Utility cmd show config defaults 
+
+Now the U - utility command option 3 will show the non-defaults
+for any of the CAN devices, as well as for the TM.
+
+It will now prompt for which device, then will list each value which
+differs.
+
+Note:  Requires updated device versions which support requests for
+default value.  (DMC: V0.23, SD: V1.05, HC:Vxxx)
+
+
+14)  New Util Cmd to load Test Parameters
+A new cmd to load Test parameters for factory testing of table
+trays using the factory test table has been added.
+
+Option 4 of U cmd load these parameters:
+
+       CFG_MTR_CTRL+X_AX,     0x06,     /*  0:  Reverse X Motor direction */
+       CFG_LLMT+Y_AX,        -1400,     /*  1:  Y Low Limit */
+       CFG_HLMT+Y_AX,         1400,     /*  2:  Y High Limit */
+       CFG_HLMT+Z_AX,         5600,     /*  3:  Z High Limit */
+       CFG_ESCALE+Z_AX,      42452,     /*  4:  Z Pitch */
+       CFG_ESCALE+P_AX,       2559,     /*  5:  P Pitch */
+       CFG_ILMT_DAC+P_AX,     3000,     /*  6:  P Stall Current */
+       CFG_ESCALE+R_AX,       4289,     /*  7:  Z Pitch */
+       CFG_ILMT_DAC+R_AX,     3000,     /*  8:  P Stall Current */
+       CFG_CYC_TEST,             4,     /*  9:  4 lifecycle steps */
+       CFG_GOTO_POS_1_X,         0,     /* 10:  X Home = 0 */
+       CFG_GOTO_POS_2_X,       250,     /* 11:  X Treat = 250 */
+
+
+15)  Added New CAL Mode
+Holding REL/ABS plus ZERO for 3 seconds now brings up a new menu of CAL choices:
+    CAL All axes
+	Set/Clear Home Test Mode
+    Set/Clear Travel Limit Bypass
+    Exit CAL menu
+
+Each press of the REL/ABS button steps to the next option.
+Pressing ZERO button executes the selected option.
+
+Previously only one items was available from this operation:
+    CAL All axes.
+
+The Other XYZPR CAL modes are still available by holding an axis jog key,
+and then holding the REL/ABS button.
+
+This change requires a new SD code version (V1.05).
+
+New CAN packet definitions:
+   TM2:  bit 3.2 = HomeTestMode
+         0 = normal, 1=Home Sensor Test Mode active
+New alert messages:
+  #define   ALERT_SHW_MENU     24  // "Press ABS"  "to select" "CAL Choice"
+  #define   ALERT_SET_HMTST    25  // "Press ZERO" "to set"    "Home Test"
+  #define   ALERT_CLR_HMTST    26  // "Press ZERO" "to clear"  "Home Test"
+  #define   ALERT_SET_LMTBP    27  // "Press ZERO" "to set"    "Limit Bypass"
+  #define   ALERT_CLR_LMTBP    28  // "Press ZERO" "to clear"  "Limit Bypass"
+  #define   ALERT_CLR_MENU     29  // "Press ZERO" "to exit"   "CAL Menu"
+
+
+16)  Added IM Stuck Check
+Now in GOTO move states, the logic will stop 1/2 second after
+either the DMC reports Not In Motion or In Position.   Previously it
+would wait forever for only for Not In Motion.   This is an attempt
+to overcome a bug in DMC V0.19 which sometimes (rarely) would stop 
+at correct position (In Position) but leave In Motion on.  This causes
+TDS system a problem.  Note new DMC version have this problem fixed, but
+this change is added here to be sure.
+
+Note: If DMC gets stuck with In Motion true but doesn't reach final 
+In Position status, then this fix will not overcome this.
+
+
+17)  Added TMOUT to Jog Step
+Now if the the jog step state will timeout after 2.0Seconds
+if the motor fails to come to a stop.  Previously there were
+cases where the motor would hangup not report In_Motion = 0,
+so now it will stop anyway.    Cases have been seen which 
+caused the motor to oscillate back and forth, but to never
+stop.  Now these are aborted.
+
+Also if the user presses any button other than the initial
+jog button, then the jog step state will stop.  For example
+if while waiting for the jog step to complete, if the user
+presses a different button, then it will stop (and then
+process the new button).
+
+
+18)  Added Stop_Hold_Time motor parameter
+A new motor parameter has been added:
+
+/*  CFG_STOP_HOLD_TIM 120  */       0,      0,     10,      0,      0,     
+    /* Stop Hold Time (x5msec)
+
+This parameter is intended for use with the Z-axis and it specifies
+the hold long to hold the PWM cmd after reaching position for 
+positive moves (ie going UP).    This allows a slight
+overshoot and helps conpensate for the natural relaxing of once
+the power is removed (i.e. it typically falls back 0.1 mm).
+
+For axes besides Z this parameter is zero, which disables the feature.
+
+This value is maintained in EEPROM for each axis, and downloaded at
+init time.
+
+
+19)  Added CFG_STALL_TIM motor parameter
+
+/*  CFG_STALL_TIM    125   */      10,     10,     10,     10,     10,  
+   /* Motor Stall time before PWM Boost (x5msec) */
+
+This new parameter is downloaded to the DMC at startup and sets
+the amount time between the detecting the motor has stalled and 
+boosting the PWM value, in units of 5msec.   This parameter attempts
+to overcome a stalled (stuck) condition by boosting the PWM until the
+motor starts moving.  It is intended to overcome mechanical problems,
+which would result in excessive friction.  
+
+A value of 0 will disable this feature.
+
+
+20)  Config Default Changes
+These default values were changed to match the values which were currently 
+shipped:
+
+    X_current Stall Limit   Old: 1500   New: 3500
+	Motion Enable Timeout   old: 5600   New:    0
+
+
+21)  Added INIT debug messages
+Now as each axis is initialized with config parameters debug messages
+are printed at the beginning and end to show the progress.
+   AX_Init:0 [X]
+   AX_Init_Complete:0 [X]
+
+
+22)  Home Sensor Test Mode
+A new mode was added to aid in calibration and debugging the home sensors.
+When enabled, the status of each of the home sensors are shown on the Status
+Display.   A '#' character is shown after the axis ID if the sensor is ON.
+For example:  "X# 123.4".    
+
+
+The Home Sensor Test Mode can be invoked in any of three ways:
+   1. Service Mode menu on status display (see above)
+   2. new 'H' command on RS232 link
+   3. Rotary Switch position 2 
+
+
+
+Version 1.06  3/29/04
+---------------------
+
+Version Date: AccTableModule, 1.06 - 3/29/04 (18:35:32 Mar 29 2004)
+Cksum: 7BF0h
+
+1)  Skip MC Init in Simulation Mode
+
+In simulation mode 1 (TM) the Mtr Init state will send MC parameters, but will
+not wait for responses.   After sending, the STOP state is entered.
+
+
+2)  Add RSM Status Message
+
+The TM7 CAN message from the RSM (Remote Safety Module) is now decoded
+and a status message is printed.
+
+When first detected it will show:
+    RSM OK   -Vers 1.00 - 3/06/04
+
+Then whenever the status byte changes it shows:
+    RSM_stat: 02h   (with new value)
+
+Note, currently the RSM status value is not used by the TM.  These messages
+are intended for debug only.
+
+
+3)  Jogging Past Travel Limits
+
+When an axis is already past a travel limit, JOG commands further into
+the limit are ignored (motion stops), but JOG commands away from limit 
+are allowed.
+
+Previously if you were already past a limit and you tried to go further 
+into the limit the motion actually drive away (opposite direction) 
+because the DMC truncates GoTo moves to be within limits (unless
+override active).
+
+
+4)  Life Cycle Test Disabled mode
+
+If lifecycle tests are disabled by config[CFG_CYC_TEST], then don't
+start cycle mode on 'L' command.  Previously the mode showed ON, 
+even though no moves actually started.
+
+
+5)  New DMC Error Codes
+
+These new DMC motor error codes are added:
+   "Drive_Enable ",     /*  9  [0x0100] */
+   "Wdog Reset",        /* 10  [0x0200] */
+
+
+6)  New NV Config Defaults:
+
+Loc   4  CFG_ESCALE+P    old: 2599   new:  2500    (adjusted pitch)
+Loc  15  CFG_HLMT+X      old: 9100   new:  9200    (X high limit)
+Loc  17  CFG_HLMT+Z      old: 5600   new:  2900    (for 300cm lifts)
+Loc 105  CFG_ERR_MSK+X   old:0x00FF  new:0x0FFF    (new errors enabled)
+Loc 106  CFG_ERR_MSK+Y   old:0x00FF  new:0x0FFF    (new errors enabled)
+Loc 107  CFG_ERR_MSK+Z   old:0x00F7  new:0x0FF7    (new errors enabled)
+Loc 108  CFG_ERR_MSK+P   old:0x00FF  new:0x0FFF    (new errors enabled)
+Loc 109  CFG_ERR_MSK+R   old:0x00FF  new:0x0FFF    (new errors enabled)
+
+Loc 110  CFG_ILMT_DAC+X  old: 2500   new:1500      (lower X I limit)
+Loc 111  CFG_ILMT_DAC+Y  old: 2500   new:1500      (lower Y I limit)
+Loc 113  CFG_ILMT_DAC+P  old: 2500   new:4000      (higher P I limit)
+Loc 114  CFG_ILMT_DAC+R  old: 2500   new:4000      (higher R I limit)
+Loc 182  CFG_DB_PRT      old: 0x09   new: 0x01     (less printouts)
+
+
+7)   Disable Motor Power if RotSW = 8
+
+If CAN comm is disabled with Rotsw =8, then don't allow motor
+power.
+
+
+8)   System Error Codes
+
+These system error codes were added:
+
+  TM_TBL_ESTOP_ERR   101    /* Table E-stop */
+  TM_SYS_ESTOP_ERR   102    /* System E-stop */
+  TM_STK_HC_ENB_ERR  103    /* Stuck Enable */
+  TM_STK_AC_ENB_ERR  104    /* Stuck AC Enable */
+  TM_X_COMM_ERR      105    /* X DMC Comm Error */
+  TM_Y_COMM_ERR      106    /* Y DMC Comm Error */
+  TM_Z_COMM_ERR      107    /* Z DMC Comm Error */
+  TM_P_COMM_ERR      108    /* P DMC Comm Error */
+  TM_R_COMM_ERR      109    /* R DMC Comm Error */
+  TM_HC_COMM_ERR     110    /* HC Comm Error */
+  TM_AC_COMM_ERR     111    /* AC Comm Error */
+  TM_X_INIT_ERR      112    /* X DMC init error */
+  TM_Y_INIT_ERR      113    /* Y DMC init error */
+  TM_Z_INIT_ERR      114    /* Z DMC init error */
+  TM_P_INIT_ERR      115    /* P DMC init error */
+  TM_R_INIT_ERR      116    /* R DMC init error */
+
+These are now displayed on the status display (with new SD code).
+
+
+9)   Error Handling
+
+The error handling logic has been updated slightly in these ways:
+ a)  Setup such that status display can show error messages.
+ b)  3x beep on new error   (multiple beeps now are faster)
+ c)  All errors will be shown for at least 3 seconds and for as
+     long as enable is held.  
+ d)  For TM error codes (> 100) Text messages are shown.
+
+10)   All Beeps are Maskable
+
+A new Config menu item allows all beep types to be selectively masked.
+
+   Beep Enable Mask.........................(hex) [  0x07]
+
+These types can be controlled:
+  BEEP_GOTO_DONE    0x01         /* Beep when GoTo moves are complete */
+  BEEP_SYSERR       0x02         /* Beep when system error (3x) */
+  BEEP_CAL_OP       0x04         /* Beep when CAL op is complete */
+
+Default is ALL on (0x07).
+
+
+11)   User CAL operations
+
+Logic was added which allows the user to easily calibrate all or individual 
+axes and to save HOME and TREAT positions.
+
+All operations are handled by holding down a particular button for 3 seconds 
+at which point the status display will prompt for further action to complete
+the operation.
+
+These operations are supported:
+
+    a)  HOME & TREAT stores:
+    Press and hold HOME or TREAT button for 3 seconds.   Display prompts
+    for "Press STORE to set HOME position" (or TREAT).   If you then
+    press the STORE button all current positions are saved.
+
+    b)  ALL CAL
+    Press and hold ABS/REL button for 3 seconds.    DIsplay promts for
+    "Press STORE to CAL all".   If you then press the STORE button
+    all axis will be set to 0 positions.   This is the same as using
+    the 'P' command and setting all to 0.
+
+    c)  Individual Axis CAL
+    Press either JOG button for the selected axis and hold for 3 seconds.   The
+    Display prompts for "Press STORE to set X CAL" (or Y, Z, P, R).   At this
+    point you can alternately select "Set Low Limit" or "Set High Limit", by
+    pressing the ABS/REL button.   Each press will cycle between the three 
+    choices.   Then finally when you press the STORE button the action is
+    executed.
+         CAL - Selected axis position is set to ZERO
+         Low Limit -  Current position is stored as Low Limit
+         High Limit - Current position is stored as High Limit
+
+ENABLE must be released for these CAL operations.
+
+The User CAL operations can be disabled by a new config menu item:
+   Enable User CAL operations...............(1/0)
+   Default is enabled.
+
+
+12)   Stuck Enable Errors
+
+Stuck enables now generate errors:
+  TM_STK_HC_ENB_ERR  103    /* Stuck HC Enable */
+  TM_STK_AC_ENB_ERR  104    /* Stuck AC Enable */
+
+If enable is active at after reset, then enable is ignored.  If it continues
+to be ON, then after timeout declare error.   Otherwise if enable is held
+ON longer than timeout, then declare error and disable use until released.
+
+The timeout is controlled by new config menu item:
+    Motion Enable Timeout................(x50msec)
+
+    Default is 5.0 minutes (5600).  A value of 0 disables the check.
+
+
+13)   Home Sensor status message
+
+Home sensor status messages are now shown whenever the home sensor
+changes state.   This message is not masked by the normal debug prt
+flags, because we want to use these messages during manufacturing
+to test whether or not the sensors are working.
+
+
+14)   Alert Messages
+
+The TM module now broadcasts an Alert Code in TM2 byte 7 which
+is used by the Status Display to show predefined messages:
+
+    0 	No Alert - show normal position data
+    1	"Table E-Stop"
+	2	"System E-stop"
+	3	"Press ZERO to set HOME position"
+	4	"Press ZERO to set TREAT position"
+	5	"Press ZERO to set ALL CAL"
+	6	"Press ZERO to set X CAL"
+	7	"Press ZERO to set Y CAL"
+	8	"Press ZERO to set Z CAL"
+	9	"Press ZERO to set P CAL"
+	10	"Press ZERO to set R CAL"
+	11	reserved
+	12	"Press ZERO to set X Low Limit"
+	13	"Press ZERO to set Y Low Limit"
+	14	"Press ZERO to set Z Low Limit"
+	15	"Press ZERO to set P Low Limit"
+	16	"Press ZERO to set R Low Limit"
+	17	reserved
+	18	"Press ZERO to set X High Limit"
+	19	"Press ZERO to set Y High Limit"
+	20	"Press ZERO to set Z High Limit"
+	21	"Press ZERO to set P High Limit"
+	22	"Press ZERO to set R High Limit"
+	23	reserved
+
+
+-----------------------
+ Version 1.05  2/20/04
+-----------------------
+
+Version Date: AccTableModule, 1.05 - 2/20/04 (08:19:16 Feb 20 2004)
+Cksum: C62Dh
+
+1)  Faster Move Sequences
+
+When sequencing moves, motions now wait for EITHER the In_Motion false or In_Position 
+true before starting the next move.   Since the In_Motion will stay true
+1/2 second after the motion stops, this caused extra delay.  Now when In_Position
+goes true we can start next move.   Note that we still must check for
+In_Motion in case we never fully reach In_postion, we don't want to hang.
+
+
+2)  New HC2 Cmd 88h - Get/Set XYZ Sequence Enable
+
+A new HC2 cmd type 88h was added to allow the Remote host to enable
+or disable the new XYZ sequencing option.
+
+
+
+
+
+
+Version 1.04  2/18/04
+---------------------
+
+Version Date: AccTableModule, 1.04 - 2/18/04 (14:28:09 Feb 18 2004)
+Cksum:   AADEh
+
+1)  Jog Step Mode
+
+The Jog Step mode is now skipped if the travel limits are
+bypassed.   This allows the motions to be crept small distances 
+in servce mode (especially useful for P & R).
+
+
+2)  XYZ Sequencing for HOME and TREAT moves
+
+New sequencing is employed for HOME and TREAT moves.   
+
+For TREAT:
+   P+R, Z, XY
+
+For HOME:
+   P+R, XY, Z
+
+Others:
+   P+R, XYZ
+
+The XYZ sequencing can be disabled with a config menu item:
+   "Enable XYZ Sequencing on HOME/TREAT moves(1/0)",
+
+
+3)  Start Delays
+
+Start Delay times can now be setup for GoTo Moves.  These delays
+allow staggering the startup of motions to limit power surges.
+
+For axes which are sequenced, the delay time starts after the
+previous motions complete.
+
+Default values are:  X:0, Y:10,  Z:20, P:0, R:10
+  (where 10=1/2sec, 20=1.0sec)
+
+
+4)  GoTo Limits
+
+If an axis is already beyond either travel or collision limits, 
+then stay put.   Will no longer go "wrong way" to get back to limit.
+
+
+5)  Skip GoTo State if Already There
+
+Now during GoTo moves if the starting position is already at the 
+desired destination, then skip the GoTo_Run state.  This eliminates
+an extra 1/2 second of delay for motions which aren't going to
+move anyway.
+
+
+
+
+Version 1.03  2/16/04
+---------------------
+
+Version Date: AccTableModule, 1.03 - 2/16/04 (14:49:12 Feb 16 2004) 
+Cksum:   1A99h
+
+1)  Mtr Init State Handling
+
+The TM will now wait return to the INIT state if the motor controller
+reports an INIT state.   After all initialization is complete, the TM
+will send the new command "MTR_INIT_CLR_CMD" (10) to the motor controller
+which will allow it to exit the init state and enter the OFF state.
+
+The motor controller will hold in it's init state until this command
+is received from the TM.  In this way we can ensure that if a motor
+controller is reset for any reason, that it will be properly initialized
+before normal operations will continue.
+
+
+2)  Download Motor Parameters at Startup
+
+The TM module will now maintain all "unique" motor control values
+and download these at startup to the motor controllers.  In this
+way each motor controller will no longer require custom setup
+parameters for each axis and will now be interchangable.
+
+Now supports CAN message types TM12 and MC12.
+
+
+3)  Report Error Codes
+
+System errors are now reported im TM1 CAN packet.
+
+
+  TM1, Byte 7:   Error Code
+            bits 7.7..7.0 = 8-bit unsigned error code value:
+                      0 = no error
+
+These errors are currently defined
+
+Error Code     Description
+---------------------------------------------------
+     0         No Error - system normal
+
+     1         X Motor E-stop
+     2         X Motor Comm Error (during motion)
+     3         X Motor power failed during move
+     4         X Motor over-current
+     5         X Motor Disconnected
+     6         X Motor Encoder Fail
+     7         X Motor Heatsink Overtemp
+     8         X Motor H-Bridge overtemp
+     
+    17         Y Motor E-stop
+    18         Y Motor Comm Error (during motion)
+    19         Y Motor power failed during move
+    20         Y Motor over-current
+    21         Y Motor Disconnected
+    22         Y Motor Encoder Fail
+    23         Y Motor Heatsink Overtemp
+    24         Y Motor H-Bridge overtemp
+
+    33         Z Motor E-stop
+    34         Z Motor Comm Error (during motion)
+    35         Z Motor power failed during move
+    36         Z Motor over-current
+    37         Z Motor Disconnected
+    38         Z Motor Encoder Fail
+    39         Z Motor Heatsink Overtemp
+    40         Z Motor H-Bridge overtemp
+
+    49         P Motor E-stop
+    50         P Motor Comm Error (during motion)
+    51         P Motor power failed during move
+    52         P Motor over-current
+    53         P Motor Disconnected
+    54         P Motor Encoder Fail
+    55         P Motor Heatsink Overtemp
+    56         P Motor H-Bridge overtemp
+
+    65         R Motor E-stop
+    66         R Motor Comm Error (during motion)
+    67         R Motor power failed during move
+    68         R Motor over-current
+    69         R Motor Disconnected
+    70         R Motor Encoder Fail
+    71         R Motor Heatsink Overtemp
+    72         R Motor H-Bridge overtemp
+
+   {all other codes are reserved}
+
+
+4)  Basic Collision Logic added
+
+The X and Z motions are now restricted with a simple collision zone
+logic scheme to prevent collision of the detectors during HOME and TREAT
+goto motions.
+
+Two new config parameters control this operation:
+
+    X Collision Zone Low Limit    Default: 0 (disabled)
+    Z Collision Zone Low Limit    Default: 0 (disabled) 
+
+Now when a GoTo move is executed, Z axis must be greater (higher) than
+the Z limit before the X axis can extend out further than the X low
+limit.  Likewise the Z axis must be greater (retracted) than the
+X low limit before the Z axis can go lower than Z low limit.
+
+This logic only affects GoTo moves.  JOG motions are not affected.
+Travel limit bypass will also bypass this restriction.
+
+By default the limits are 0, which effectively disables this action.
+
+When either axis is restricted by these zones, then a CAN status bit
+is set in TM2:
+
+      TM2   bit 3.1 = CZ, Collizion Zone
+                      0 = normal, 1=X or Z motions restricted by collision zone
+
+
+
+5)  Wait for MOTEN for Moves
+
+All move commands now will wait for MOTEN to be active before commanding
+the motor controllers to move.   This avoid the occasional "No Mtr Pwr"
+errors.   There is no good reason to command the move before the
+enable is valid.
+
+Note: This also affects the HandControl MOVE LED.   Now the LED will
+only light when both the ENABLE and a MOVE button is pressed.
+
+
+
+6)   Action Messages for HC and SD
+
+Action messages are now supported for the Handcontrol and Status Display.
+TM5 and TM5 are sent and HC3 and SD2 are decoded.
+
+These commands are supported:
+    00    No Operation - echo back data values
+    01    Reset - Execute software reset
+    02    Get Software Version
+    81    Set Config Parameter
+    82    Get Config Parameter
+    84    Load Config Defaults
+Also version data is retrieved on startup for these devices.
+
+
+7)  New HC2 Cmd 10h - Get SW Version
+
+HC2 Cmd 10h will now return the TM code version, in same format
+as TM11 Cmd 2.
+
+
+8)  HC2 Cmd Supported
+
+Now these HC2 cmds are fully supported:
+   80h - Set Current Position 
+         (now sends ACT cmd to motor controllers)
+   84h - Set Travel Limits (resends all parameters to selected axis)
+   
+
+9)  New HC2 cmds
+
+These new HC2 cmds are supported
+    11h - Software Reset - will reset whole system
+    86h - Get Collision Limits
+    87h - Set Collision Limits
+
+
+
+Version 1.02  1/25/04
+---------------------
+
+Version Date:  AccTableModule, 1.02 - 1/25/04 (14:26:57 Jan 25 2004)
+Cksum: E44F
+
+1)  New Motor Error Codes
+
+   0 - No Error
+   1 - SW Estop 
+   2 - Lost CAN Comm
+   3 - No Motor Power
+   4 - Mtr Overcurrent
+   5 - Mtr Disconnected
+   6 - Encoder Failure
+   7 - Heat Sink Overtemp
+   8 - H-Bridge Overtemp
+
+
+2)  New STEP Logic
+
+The Jog Step logic has been updated such that the Pitch and Roll step 
+moves now work better.   Since these moves take a few seconds for each
+0.1 Deg step, the logic now waits for this.   Previously it only waited
+up to the maximum STEP_DELAY time.  
+ 
+3)  Wait for In_Motion during GoTo Hold
+
+The GoTo Hold state now waits not In_Motion rather than
+In_Position before starting sequenced moves.   This allows XYZ moves
+to move even if either P or R don't get into exact position, but
+do report they have stopped.   Previously P & R had to be in exact
+position before moving XYZ, not just stopped.
+
+
+4)  Fix In_Motion reporting bug
+
+The P and R in_motion bits were swapped.  This has been fixed.
+
+
+5)  HC Motion Enable has Priority
+
+The Motion Enable switch on the Hand Control now has priority
+over the Remote Interface.  When the Enable is pressed (assuming
+there is HC Comm) then the HC gains control even if no move
+buttons are currently pressed.
+
+
+
+Version 1.01  1/18/04
+---------------------
+
+Version Date:  AccTableModule, 1.01 - 1/18/04 (19:10:39 Jan 18 2004)
+Cksum: 5FCE
+
+This version patches a few problems and is intended to
+be installed on Accuray table.   This version was installed on 
+table at Accuray 1/19/04.
+
+1)  Support BOOT Code
+
+This version has been modified to support the boot monitor.
+
+It starts at 0x1000 in code space.  
+
+The Boot Code will wakeup and verify appllication checksum, then
+run this code if all is OK.   New Application versions can now be
+loaded as HEX files over RS232 debug port, and no longer require
+Cygnal IDE and pod to load.
+
+The ^R command now allows jumping back to boot monitor.
+
+
+2)  In-Motion Bits Reported
+
+The last version did not properly report the In-Motion bits
+in TM1, TM2.   This has been fixed.
+
+3)  New RME 
+
+The RME bit (TM2, 4.6) is now reported as documented in the CAN
+protocol document.  This bit reports the state of the enable bit
+set/cleared by the AC2 cmd 6.   In the last version it instead
+reported the final state of the motion enable.
+
+4)  New REA
+
+A new bit REA (TM2, 3.1) is now reported.   This reports the
+final state of the Remote motion enable (as previously reported
+in TM2, 4.6.
+
+5)  Timeout of HC1, AC1
+
+If the currently active AC1 or HC1 command packets timeout, then 
+all motions are stopped and all state flags controlled by HC1, AC1
+are cleared to default levels.   This includes:
+   jog commands
+   Goto commands
+   AC motion enable
+   Remote Motion Enable
+   HC Limit Bypass
+
+HC1 and HC1 are not tracked seperately and a message will print if either
+is detected or lost. 
+
+6)  Motion Enables require HC1, AC1
+
+HC Motion Enable now requires HC1 be active.   Likewise AC motion enable 
+now requires AC1 be active.
+
+If either timeouts while enabled, then the Motion Enable will be turned off.
+
+
+
+Version 1.00  1/09/04
+---------------------
+
+This is the original version shipped to Accuray on first development
+table.   It includes all development versions leading up to this
+version.
+
+
+//
